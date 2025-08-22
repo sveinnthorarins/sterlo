@@ -12,11 +12,13 @@ This package enables you to:
 
 I don't have any further plans for this package at this moment.
 
-I am using it for myself in a couple of projects and just wanted to openly publish this basic v0.1.0 version.
+I am using it for myself in a couple of projects and just wanted to openly publish it.
 
-If I publish further versions they will strictly follow semantic versioning.
+I will be updating it as I see fit and needed.
 
-Current major version is 0 to indicate that this is a crude implementation that was quickly developed for my use case without much thought, general testing and/or performance optimizing.
+Versions will strictly follow semantic versioning. Note that major version number 0 indicates a developmental stage where versions can/will include breaking changes.
+
+Despite major version being 0, the package still works and is very useful, but it is a crude implementation that was quickly developed for my use case without much thought, general testing and/or performance optimizing.
 
 ## License
 
