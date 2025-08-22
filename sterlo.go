@@ -107,10 +107,14 @@ func NewErrorWrap(err error, message string, attributes ...slog.Attr) Error {
 		return NewError(message, attributes...)
 	}
 
-	wrAttr, src := unwrap(err)
-
+	var st []string
 	attr := packSlice(attributes)
-	attr = append(attr, wrAttr...)
+	intErr := unwrap(err)
+
+	if intErr != nil {
+		attr = append(attr, intErr.attributes...)
+		st = intErr.sourceTrace
+	}
 
 	wrMsg := err.Error()
 	msg := message
@@ -123,14 +127,14 @@ func NewErrorWrap(err error, message string, attributes ...slog.Attr) Error {
 		msg += wrMsg
 	}
 
-	if sterloSourceOutput != SourceOutputNone && len(src) == 0 {
-		src = getStacktrace()
+	if sterloSourceOutput != SourceOutputNone && len(st) == 0 {
+		st = getStacktrace()
 	}
 
 	return &intError{
 		attributes:  attr,
 		message:     msg,
-		sourceTrace: src,
+		sourceTrace: st,
 		wrapped:     err,
 	}
 }
@@ -179,19 +183,19 @@ func NewWriter(level slog.Level, attributes ...any) io.Writer {
 
 /* public log functions */
 
-func Log(level slog.Level, err Error) {
-	args := err.Attributes()
-	if sterloSourceOutput != SourceOutputNone && sterloSourceMinLevel <= level {
-		args = append(args, err.Source())
-	}
-
-	slog.Log(context.Background(), level, err.Error(), args...)
+func Log(level slog.Level, err error) {
+	LogContext(context.Background(), level, err)
 }
 
-func LogContext(ctx context.Context, level slog.Level, err Error) {
-	args := err.Attributes()
-	if sterloSourceOutput != SourceOutputNone && sterloSourceMinLevel <= level {
-		args = append(args, err.Source())
+func LogContext(ctx context.Context, level slog.Level, err error) {
+	var args []any
+	intErr := unwrap(err)
+
+	if intErr != nil {
+		args = intErr.Attributes()
+		if sterloSourceOutput != SourceOutputNone && sterloSourceMinLevel <= level {
+			args = append(args, intErr.Source())
+		}
 	}
 
 	slog.Log(ctx, level, err.Error(), args...)
@@ -231,19 +235,15 @@ func packSlice[S ~[]E, E any](slice S) []any {
 	return packed
 }
 
-func unwrap(err error) (attributes []any, sourceTrace []string) {
+func unwrap(err error) *intError {
 	for err != nil {
-		// if err is our internal error type, get its values and break
-		se, ok := err.(*intError) //nolint:errorlint
+		ie, ok := err.(*intError) //nolint:errorlint
 		if ok {
-			attributes = append(attributes, se.attributes...)
-			sourceTrace = se.sourceTrace
-
-			err = nil // safe to end here, since serr's properties should include everything from its own wrapped errors
+			return ie // safe to end here and return this, since ie's properties should include everything from other sterlo intErrors that it wraps
 		} else {
 			err = errors.Unwrap(err)
 		}
 	}
 
-	return attributes, sourceTrace
+	return nil
 }
